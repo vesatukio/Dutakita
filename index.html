@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Duta Terang LED</title>
+
+<style>
+body{font-family:sans-serif;margin:0;background:#f5f5f5}
+header{background:#111;color:#fff;padding:10px;text-align:center}
+
+#search{width:100%;padding:10px;border:none}
+
+#produk{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+gap:10px;padding:10px
+}
+
+.card{
+background:#fff;padding:10px;border-radius:8px;
+font-size:13px
+}
+
+.habis{background:#ddd;color:#888}
+
+button{padding:4px 8px}
+
+#checkout{
+position:fixed;bottom:0;width:100%;
+background:#fff;padding:10px;border-top:1px solid #ccc
+}
+
+input,select{width:100%;padding:6px;margin:3px 0}
+</style>
+</head>
+
+<body>
+
+<header>
+<h3>Duta Terang LED</h3>
+<input id="search" placeholder="Cari watt / nama...">
+</header>
+
+<div id="produk"></div>
+
+<div id="checkout">
+
+<input id="nama" placeholder="Nama">
+<input id="hp" placeholder="No HP">
+<input id="alamat" placeholder="Alamat">
+
+<select id="kota">
+<option value="10000">Bandung - 10rb</option>
+<option value="15000">Jakarta - 15rb</option>
+</select>
+
+Ongkir: Rp <span id="ongkir">0</span><br>
+Total: Rp <span id="total">0</span><br>
+
+<button onclick="order()">ORDER COD</button>
+<button onclick="cek()">CEK ORDER</button>
+
+<div id="hasil"></div>
+
+</div>
+
+<script>
+
+const api="https://script.google.com/macros/s/AKfycbxPOEv7QBxE7NFGhWE56xL6B4WhV4GZWKdm_JwdSbLXnDVCWG736fR96NIcpbjw1kW0/exec";
+
+let data=[];
+let cart={};
+
+// LOAD PRODUK
+fetch(api+"?type=produk")
+.then(res=>res.json())
+.then(rows=>{
+rows.shift();
+
+data=rows.map(r=>({
+nama:r[0],
+harga:+r[1],
+stok:+r[2]
+}));
+
+tampil();
+});
+
+// TAMPIL
+function tampil(filter=""){
+let html="";
+
+let list=data.filter(p=>p.nama.toLowerCase().includes(filter));
+
+list.forEach(p=>{
+
+let qty=cart[p.nama]||0;
+let habis=p.stok<=0?"habis":"";
+
+html+=`
+<div class="card ${habis}">
+${p.nama}<br>
+Rp ${p.harga}<br>
+Stok: ${p.stok}<br>
+
+${p.stok<=0?"STOK HABIS":`
+<button onclick="kurang('${p.nama}')">-</button>
+${qty}
+<button onclick="tambah('${p.nama}')">+</button>
+`}
+</div>
+`;
+});
+
+produk.innerHTML=html;
+}
+
+// TAMBAH
+function tambah(n){
+let p=data.find(x=>x.nama==n);
+
+if(cart[n]>=p.stok){
+alert("Stok habis!");
+return;
+}
+
+cart[n]=(cart[n]||0)+1;
+hitung();
+tampil(search.value);
+}
+
+// KURANG
+function kurang(n){
+cart[n]--;
+if(cart[n]<=0) delete cart[n];
+hitung();
+tampil(search.value);
+}
+
+// HITUNG
+function hitung(){
+let total=0;
+
+for(let k in cart){
+let p=data.find(x=>x.nama==k);
+total+=p.harga*cart[k];
+}
+
+let ongkir=+kota.value;
+document.getElementById("ongkir").innerText=ongkir;
+
+total+=ongkir;
+
+document.getElementById("total").innerText=total;
+}
+
+// SEARCH
+search.oninput=e=>tampil(e.target.value.toLowerCase());
+
+// ORDER
+function order(){
+
+let nama=namaInput();
+let hp=hpInput();
+let alamat=alamatInput();
+
+if(!nama||!hp||!alamat){
+alert("Lengkapi data!");
+return;
+}
+
+if(Object.keys(cart).length==0){
+alert("Pilih barang dulu!");
+return;
+}
+
+let total=totalValue();
+let ongkir=+kota.value;
+
+let detail="";
+for(let k in cart){
+detail+=`${k} x ${cart[k]}, `;
+}
+
+// KIRIM
+fetch(api,{
+method:"POST",
+body:JSON.stringify({
+type:"order",
+nama:nama,
+hp:hp,
+alamat:alamat,
+detail:detail,
+ongkir:ongkir,
+total:total
+})
+});
+
+alert("Order masuk!");
+
+cart={};
+tampil();
+hitung();
+}
+
+// CEK ORDER
+function cek(){
+let hp=hpInput();
+
+fetch(api+"?type=cek&hp="+hp)
+.then(res=>res.json())
+.then(rows=>{
+let html="<b>Riwayat:</b><br>";
+
+rows.forEach(r=>{
+html+=`
+${r[0]} - ${r[4]} - ${r[7]}<br>
+`;
+});
+
+hasil.innerHTML=html;
+});
+}
+
+// HELPER
+function namaInput(){return document.getElementById("nama").value}
+function hpInput(){return document.getElementById("hp").value}
+function alamatInput(){return document.getElementById("alamat").value}
+function totalValue(){return parseInt(document.getElementById("total").innerText)}
+
+tampil();
+
+</script>
+
+</body>
+</html>
